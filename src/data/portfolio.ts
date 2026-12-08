@@ -42,7 +42,6 @@ export const portfolioItems: PortfolioItem[] = [
     image: cupcake,
     alt: 'Mr. Cupcake, printed in resin on Formlabs Form 4L.',
     category: 'project',
-    homeOrder: 2,
   },
   {
     href: '/portfolio/meta',
@@ -97,6 +96,7 @@ export const portfolioItems: PortfolioItem[] = [
     image: Hudson,
     alt: 'Ethan at the Richard Rogers Theater for a Hamilton work call.',
     category: 'experience',
+    homeOrder: 2,
   },
   {
     href: '/portfolio/RD_ATI',
