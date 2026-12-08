@@ -5,20 +5,17 @@ import introVideoAsset from '../videos/SMPTE Lead In 2.mp4';
 <div id="intro-overlay" class="intro-overlay">
   <video
     id="intro-video"
-    src={introVideoAsset}
+    src={`${introVideoAsset}#t=1`}
     muted
     playsinline
-    autoplay
+    preload="auto"
   ></video>
 </div>
 
 <style>
   .intro-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100dvw;
-    height: 100dvh;
+    inset: 0;
     z-index: 9999;
     background: black;
     display: none;
@@ -52,6 +49,25 @@ import introVideoAsset from '../videos/SMPTE Lead In 2.mp4';
   } else if (video && overlay && mainContent) {
     overlay.style.display = 'block';
 
+    const startPlayback = () => {
+      if (video.currentTime < 1) {
+        video.currentTime = 1;
+      }
+      video.play().catch(() => {
+        // Fallback if browser blocks autoplay
+        overlay.style.display = 'none';
+        sessionStorage.setItem('hasSeenIntro', 'true');
+        mainContent.style.opacity = '1';
+        mainContent.style.visibility = 'visible';
+      });
+    };
+
+    if (video.readyState >= 1) {
+      startPlayback();
+    } else {
+      video.addEventListener('loadedmetadata', startPlayback, { once: true });
+    }
+
     video.onended = () => {
       overlay.style.display = 'none';
       sessionStorage.setItem('hasSeenIntro', 'true');
@@ -66,7 +82,7 @@ import introVideoAsset from '../videos/SMPTE Lead In 2.mp4';
     };
 
     video.ontimeupdate = () => {
-      if (video.duration - video.currentTime <= 0.2) {
+      if (video.duration && video.duration - video.currentTime <= 0.2) {
         overlay.classList.add('fade-out');
       }
     };

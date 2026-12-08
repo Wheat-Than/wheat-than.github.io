@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from './BaseLayout.astro';
 import Carousel from '../components/Carousel.astro';
 
@@ -26,25 +27,37 @@ const backLabel = type === 'project' ? '← Back to Projects' : '← Back to Exp
     <div class="hero-carousel-wrapper" style={`--hero-height: ${heroHeight};`}>
       <Carousel>
         {images.map((item) => {
-          const isVideo = typeof item === 'string' || item?.src?.endsWith('.mp4');
-          const src = typeof item === 'string' ? item : item.src;
+          const isVideo = typeof item === 'string' && item.endsWith('.mp4');
 
-          return isVideo ? (
-            <video
-              src={src}
-              class="project-hero-img"
-              autoplay
-              muted
-              loop
-              playsinline
-            />
-          ) : (
-            <img
-              src={src}
+          if (isVideo) {
+            return (
+              <video
+                src={item}
+                class="project-hero-img"
+                autoplay
+                muted
+                loop
+                playsinline
+              />
+            );
+          }
+
+          if (typeof item === 'string') {
+            return (
+              <img
+                src={item}
+                alt={title.trim()}
+                class="project-hero-img"
+              />
+            );
+          }
+
+          return (
+            <Image
+              src={item}
               alt={title.trim()}
               class="project-hero-img"
-              width={item.width}
-              height={item.height}
+              quality={95}
             />
           );
         })}
@@ -52,8 +65,8 @@ const backLabel = type === 'project' ? '← Back to Projects' : '← Back to Exp
     </div>
   </section>
 
-  <section class="bio-container project-details">
-    <div class="bio-text">
+  <section class="project-details">
+    <div class="overview-column">
       <slot />
     </div>
 
@@ -67,11 +80,20 @@ const backLabel = type === 'project' ? '← Back to Projects' : '← Back to Exp
         </ul>
       </div>
     </aside>
+
+    <div class="full-width-flow">
+      <slot name="full" />
+    </div>
   </section>
 
   <section class="back-nav">
     <a href={backHref} class="view-project">{backLabel}</a>
   </section>
+
+  <dialog id="global-media-lightbox" class="lightbox" aria-label="Expanded media view">
+    <button class="lightbox-close" aria-label="Close expanded view">✕</button>
+    <div class="lightbox-content"></div>
+  </dialog>
 </BaseLayout>
 
 <style>
@@ -99,17 +121,116 @@ const backLabel = type === 'project' ? '← Back to Projects' : '← Back to Exp
     opacity: 0.8;
     text-transform: uppercase;
     margin-top: -1rem;
-    line-height: 1;
+    line-height: 1.2;
   }
 
   :global(html.dark) .project-subtitle {
     color: var(--text-light);
   }
 
-  .bio-text :global(h2) {
-    margin-top: -0.8rem;
+  /* --- TWO-COLUMN TOP + FULL-WIDTH BREAKOUT GRID --- */
+  .project-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+    width: 100%;
   }
 
+  .overview-column {
+    min-width: 0;
+  }
+
+  .full-width-flow {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .full-width-flow:empty {
+    display: none;
+  }
+
+  /* --- SHARED EDITORIAL CONTENT STYLING (APPLIES TO BOTH SLOTS) --- */
+  .overview-column :global(h2),
+  .full-width-flow :global(h2) {
+    font-size: 1.85rem;
+    line-height: 1.2;
+    margin: 2.5rem 0 1rem 0;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  }
+
+  :global(html.dark) .overview-column :global(h2),
+  :global(html.dark) .full-width-flow :global(h2) {
+    border-bottom-color: rgba(215, 215, 215, 0.15);
+  }
+
+  .overview-column :global(h2:first-child) {
+    margin-top: -0.4rem;
+  }
+
+  .full-width-flow :global(h2:first-child) {
+    margin-top: 0.5rem;
+  }
+
+  .overview-column :global(h3),
+  .full-width-flow :global(h3) {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    color: var(--accent-orange);
+    margin: 1.75rem 0 0.6rem 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .overview-column :global(p),
+  .full-width-flow :global(p) {
+    margin: 0 0 1.25rem 0;
+    line-height: 1.65;
+  }
+
+  .overview-column :global(ul),
+  .full-width-flow :global(ul) {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0 1.5rem 0;
+  }
+
+  .overview-column :global(li),
+  .full-width-flow :global(li) {
+    position: relative;
+    padding-left: 22px;
+    margin-bottom: 0.65rem;
+    line-height: 1.55;
+  }
+
+  .overview-column :global(li::before),
+  .full-width-flow :global(li::before) {
+    content: ">";
+    position: absolute;
+    left: 0;
+    color: var(--accent-orange);
+    font-family: var(--font-mono);
+    font-weight: bold;
+  }
+
+  .overview-column :global(blockquote),
+  .full-width-flow :global(blockquote) {
+    margin: 1.75rem 0;
+    padding: 1rem 1.25rem;
+    border-left: 3px solid var(--accent-orange);
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 0 12px 12px 0;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  :global(html.dark) .overview-column :global(blockquote),
+  :global(html.dark) .full-width-flow :global(blockquote) {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  /* --- SIDEBAR SPECS --- */
   .project-specs {
     background-color: rgba(0, 0, 0, 0.05);
     padding: 2rem;
@@ -146,22 +267,115 @@ const backLabel = type === 'project' ? '← Back to Projects' : '← Back to Exp
     padding-top: 2rem;
   }
 
+  :global(html.dark) .back-nav {
+    border-top-color: rgba(215, 215, 215, 0.1);
+  }
+
+  /* --- SHARED LIGHTBOX --- */
+  .lightbox {
+    border: none;
+    background: transparent;
+    padding: 0;
+    max-width: 92vw;
+    max-height: 92vh;
+    overflow: visible;
+  }
+
+  .lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .lightbox-content :global(img),
+  .lightbox-content :global(video) {
+    display: block;
+    max-width: 90vw;
+    max-height: 85vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 1px solid rgba(215, 215, 215, 0.2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  }
+
+  .lightbox-close {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid rgba(215, 215, 215, 0.25);
+    background: rgba(20, 20, 20, 0.85);
+    color: var(--text-light);
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 10;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .lightbox-close:hover {
+    background: var(--accent-orange);
+    border-color: var(--accent-orange);
+    color: #000;
+  }
+
   @media screen and (min-width: 800px) {
     .project-details {
-      display: flex;
-      flex-direction: row;
-      gap: 60px;
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      column-gap: 60px;
+      row-gap: 2.5rem;
+      align-items: start;
     }
 
-    .bio-text {
-      flex: 2;
+    .overview-column {
+      grid-column: 1;
     }
 
     .project-specs {
-      flex: 1;
-      position: sticky;
-      top: 40px;
+      grid-column: 2;
+    }
+
+    .full-width-flow {
+      grid-column: 1 / -1;
     }
   }
 </style>
+
+<script>
+  const dialog = document.getElementById('global-media-lightbox') as HTMLDialogElement | null;
+  const content = dialog?.querySelector('.lightbox-content') as HTMLElement | null;
+  const closeBtn = dialog?.querySelector('.lightbox-close') as HTMLButtonElement | null;
+
+  if (dialog && content && closeBtn) {
+    document.querySelectorAll('[data-lightbox-media]').forEach((el) => {
+      el.addEventListener('click', () => {
+        content.innerHTML = '';
+        const clone = el.cloneNode(true) as HTMLElement;
+        clone.removeAttribute('class');
+        clone.removeAttribute('style');
+        if (clone instanceof HTMLVideoElement) {
+          clone.controls = true;
+          clone.play();
+        }
+        content.appendChild(clone);
+        dialog.showModal();
+      });
+    });
+
+    const close = () => {
+      dialog.close();
+      content.innerHTML = '';
+    };
+
+    closeBtn.addEventListener('click', close);
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) close();
+    });
+  }
+</script>

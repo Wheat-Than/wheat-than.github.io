@@ -282,4 +282,10 @@ html.dark .nav-links a:focus {
   .project-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  img, video, .cad-embed, .carousel-wrapper, .media-embed {
+    position: relative;
+    z-index: 2;
+  }
 }
+

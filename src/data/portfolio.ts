@@ -9,6 +9,8 @@ import ATI from '../assets/Ethan_Universal_Headshot.png';
 import scenicEngineering from '../assets/DK_Family_Hut_SNW.png';
 import CM from '../assets/CM_Show_1.png';
 import BIDC from '../assets/Bechtel_TA.png';
+import Mobile from '../assets/Mobile_Still.jpg'
+import Hudson from '../assets/Ethan_Hamilton.png'
 
 export interface PortfolioItem {
   href: string;
@@ -23,6 +25,16 @@ export interface PortfolioItem {
 
 export const portfolioItems: PortfolioItem[] = [
   {
+    href: '/portfolio/Capstone',
+    title: 'Technical Design Capstone',
+    description: "Mechanical design for a rotating mobile of stars in a theatrical production.",
+    cta: 'View Project →',
+    image: Mobile,
+    alt: 'Mobile Mechanism Snapshot Image',
+    category: 'project',
+    homeOrder: 1,
+  },
+  {
     href: '/portfolio/MrCupcake',
     title: 'Mr. Cupcake Mechatronic Toy',
     description: "Designing and building a prototype RC toy inspired by Five Nights at Freddy's.",
@@ -30,7 +42,7 @@ export const portfolioItems: PortfolioItem[] = [
     image: cupcake,
     alt: 'Mr. Cupcake, printed in resin on Formlabs Form 4L.',
     category: 'project',
-    homeOrder: 1,
+    homeOrder: 2,
   },
   {
     href: '/portfolio/meta',
@@ -58,7 +70,6 @@ export const portfolioItems: PortfolioItem[] = [
     image: coasterTrain,
     alt: 'CAD file of scale model roller coaster train.',
     category: 'project',
-    homeOrder: 4,
   },
   {
     href: '/portfolio/Mech_Design',
@@ -83,7 +94,7 @@ export const portfolioItems: PortfolioItem[] = [
     title: 'Technical Design Internship',
     description: 'High fidelity engineering and design of scenery for theater, film, and immersive experiences.',
     cta: 'View Experience →',
-    image: ATI,
+    image: Hudson,
     alt: 'Ethan at the Richard Rogers Theater for a Hamilton work call.',
     category: 'experience',
   },
@@ -95,7 +106,7 @@ export const portfolioItems: PortfolioItem[] = [
     image: ATI,
     alt: 'Ethan at Epic Universe, Benchmarking',
     category: 'experience',
-    homeOrder: 2,
+    homeOrder: 3,
   },
   {
     href: '/portfolio/ScenicEngineering',
@@ -105,7 +116,7 @@ export const portfolioItems: PortfolioItem[] = [
     image: scenicEngineering,
     alt: 'DK Family Hut',
     category: 'experience',
-    homeOrder: 3,
+    homeOrder: 4,
   },
   {
     href: '/portfolio/Monkeys',

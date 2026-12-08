@@ -17,7 +17,7 @@ const { href, title, description, cta, image, alt = '' } = Astro.props;
 <a href={href} class="project-card">
   {image && (
     <div class="card-image-wrapper">
-      <Image src={image} alt={alt} width="400" height="250" />
+      <Image src={image} alt={alt} width={800} quality={90} />    
     </div>
   )}
   <div class="card-content">

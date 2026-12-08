@@ -3,6 +3,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import FilmGrain from '../components/FilmGrain.astro';
 import Analytics from '@vercel/analytics/astro';
+import Intro from '../components/Intro.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -35,6 +36,7 @@ const displayTitle = title ? `Ethan Gray | ${title}` : 'Ethan Gray';
     </script>
   </head>
   <body>
+    <Intro />
     <FilmGrain />
     <div id="main-content" class="site-content">
       <div class="side-margins">

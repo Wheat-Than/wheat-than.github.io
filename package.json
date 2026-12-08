@@ -9,9 +9,21 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/check": "^0.9.12",
     "@astrojs/sitemap": "^3.7.0",
     "@vercel/analytics": "^2.0.1",
     "astro": "^5.0.0",
-    "sharp": "^0.34.3"
+    "occt-import-js": "^0.0.23",
+    "sharp": "^0.34.3",
+    "three": "^0.187.0",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true,
+    "esbuild@0.25.12": true,
+    "sharp@0.34.5": true
   }
 }

@@ -1,0 +1,98 @@
+---
+import PortfolioDetailLayout from "../../layouts/PortfolioDetailLayout.astro";
+import CadViewer from "../../components/CadViewer.astro";
+import Construction from "../../assets/Mobile_Construction.jpg";
+import Mobile from "../../assets/Mobile_Still.jpg";
+import mobileVideo from "../../videos/Mobile_Motion.mp4";
+
+const projectSpecs = [
+  { label: "Location", value: "Purdue University Department of Theatre and Dance" },
+  { label: "Dates", value: "Aug. 2026 - Oct. 2026" },
+  { label: "Production", value: "The Hunchback of Seville" },
+  { label: "Skills", value: "Engineering Analysis, Mechanical Design, Design for People, Drafting, Autodesk Inventor" }
+];
+---
+
+<PortfolioDetailLayout
+  type="project"
+  heroHeight="450px"
+  title="Technical Design Capstone"
+  subtitle="Mobile Mechanical Design"
+  images={[Construction, Mobile]}
+  specs={projectSpecs}
+>
+
+    <h2>Overview</h2>
+    <p>
+        This project asked me to design, analyze, and build a mechanical system to rotate a mobile
+        of stars over an audience for a production of <i>The Hunchback of Seville</i> by Charise Castro Smith. I worked alongside
+        a full production team, including a director, scenic and lighting designers, and a technical director, to
+        deliver a key theatrical special effect for the production. 
+    </p> 
+
+    <h3>Design Brief:</h3>
+
+    <p>
+        Design and implement a mechanical device which transmits the necessary power to rotate a mobile of stars hung above
+        centerstage. This device must be human powered. The mobile is already designed. The mobile must be capable of rotating
+        at variable speeds such that it exhibits slow, methodical motion at some moments and fast, chaotic motion at others. The
+        mechanical system should allow for upwards of 5 minutes of continuous motion. The device should allow the motion to start
+        and stop frequently and easily. Finally, the device should integrate into the performance without visual or aural distraction. 
+    </p>
+
+    <fragment slot = 'full'>
+       <h2>CAD & Detailed Design</h2>
+
+        <CadViewer
+            src="/cad/HB_Mobile_A1.stp"
+            title="Top Level Mechanical Assembly"
+            caption="Click 'Parts' to toggle individual wheels/chassis bodies, or select a Section Cut plane"
+        />
+
+        <h2>System in Motion</h2>
+        <figure class="video-embed">
+        <video
+            src={mobileVideo}
+            autoplay
+            loop
+            muted
+            playsinline
+        ></video>
+        <figcaption class="video-caption"><span>VIDEO //</span> Variable-speed rotation in tech rehearsal.</figcaption>
+        </figure>
+    </fragment>
+
+    
+    
+</PortfolioDetailLayout>
+
+<style>
+  .video-embed {
+    margin: 2rem 0;
+    width: 100%;
+  }
+
+  .video-embed video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+  }
+
+  :global(html.dark) .video-embed video {
+    border-color: rgba(215, 215, 215, 0.15);
+  }
+
+  .video-caption {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    margin-top: 10px;
+    color: var(--accent-orange);
+    text-transform: uppercase;
+  }
+
+  .video-caption span {
+    opacity: 0.55;
+  }
+</style>

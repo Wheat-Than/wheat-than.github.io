@@ -10,6 +10,11 @@ const { caption } = Astro.props;
     <slot />
   </div>
   {caption && <p class="film-caption"><span>ID:</span> {caption}</p>}
+
+  <dialog class="lightbox" aria-label="Expanded media view">
+    <button class="lightbox-close" aria-label="Close expanded view">✕</button>
+    <div class="lightbox-content"></div>
+  </dialog>
 </div>
 
 <style>
@@ -42,6 +47,7 @@ const { caption } = Astro.props;
     border: 1px solid rgba(0, 0, 0, 0.1);
     filter: sepia(0.1) contrast(1.05);
     transition: transform 0.3s ease;
+    cursor: zoom-in;
   }
 
   .film-strip-track:not(:has(:nth-child(2))) {
@@ -51,7 +57,6 @@ const { caption } = Astro.props;
   .film-strip-track:has(:nth-child(2)) :global(img),
   .film-strip-track:has(:nth-child(2)) :global(video) {
     width: 90%;
-    cursor: grab;
   }
 
   .film-caption {
@@ -65,16 +70,116 @@ const { caption } = Astro.props;
   .film-caption span {
     opacity: 0.5;
   }
+
+  /* --- LIGHTBOX MODAL --- */
+  .lightbox {
+    border: none;
+    background: transparent;
+    padding: 0;
+    max-width: 92vw;
+    max-height: 92vh;
+    overflow: visible;
+  }
+
+  .lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .lightbox-content :global(img),
+  .lightbox-content :global(video) {
+    display: block;
+    max-width: 90vw;
+    max-height: 85vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 1px solid rgba(215, 215, 215, 0.2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  }
+
+  .lightbox-close {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid rgba(215, 215, 215, 0.25);
+    background: rgba(20, 20, 20, 0.85);
+    color: var(--text-light);
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 10;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .lightbox-close:hover {
+    background: var(--accent-orange);
+    border-color: var(--accent-orange);
+    color: #000;
+  }
 </style>
 
 <script>
-  document.querySelectorAll('.film-strip-track').forEach((track) => {
+  document.querySelectorAll('.media-container').forEach((container) => {
+    const track = container.querySelector('.film-strip-track') as HTMLElement | null;
+    const dialog = container.querySelector('.lightbox') as HTMLDialogElement | null;
+    const content = container.querySelector('.lightbox-content') as HTMLElement | null;
+    const closeBtn = container.querySelector('.lightbox-close') as HTMLButtonElement | null;
+
+    if (!track || !dialog || !content || !closeBtn) return;
+
+    const openLightbox = (mediaEl: HTMLElement) => {
+      content.innerHTML = '';
+      const clone = mediaEl.cloneNode(true) as HTMLElement;
+      clone.removeAttribute('class');
+      clone.removeAttribute('style');
+      if (clone instanceof HTMLVideoElement) {
+        clone.controls = true;
+        clone.play();
+      }
+      content.appendChild(clone);
+      dialog.showModal();
+    };
+
+    const closeLightbox = () => {
+      dialog.close();
+      content.innerHTML = '';
+    };
+
     track.addEventListener('click', (e: Event) => {
-      if (track.children.length <= 1) return;
-      const rect = track.getBoundingClientRect();
-      const x = (e as MouseEvent).clientX - rect.left;
-      const offset = x > rect.width / 2 ? rect.width * 0.8 : -rect.width * 0.8;
-      track.scrollBy({ left: offset, behavior: 'smooth' });
+      const target = (e.target as HTMLElement).closest('img, video') as HTMLElement | null;
+      if (!target) return;
+
+      // Single-item carousel: always open lightbox
+      if (track.children.length <= 1) {
+        openLightbox(target);
+        return;
+      }
+
+      // Multi-item carousel: if the clicked item is mostly off-center (peeking), scroll to it first
+      const trackRect = track.getBoundingClientRect();
+      const itemRect = target.getBoundingClientRect();
+      const trackCenter = trackRect.left + trackRect.width / 2;
+      const itemCenter = itemRect.left + itemRect.width / 2;
+
+      if (Math.abs(trackCenter - itemCenter) > trackRect.width * 0.25) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } else {
+        openLightbox(target);
+      }
+    });
+
+    closeBtn.addEventListener('click', closeLightbox);
+
+    // Close when clicking the dark backdrop outside the image
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) closeLightbox();
     });
   });
 </script>

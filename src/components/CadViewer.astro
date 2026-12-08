@@ -1,0 +1,972 @@
+---
+interface SectionPreset {
+  label: string;
+  axis: 'x' | 'y' | 'z';
+  /** Normalized position from -1 (min bound) to 1 (max bound), default 0 (center) */
+  position?: number;
+  flip?: boolean;
+}
+
+interface Props {
+  src: string;
+  title?: string;
+  caption?: string;
+  height?: string;
+  sections?: SectionPreset[];
+}
+
+const {
+  src,
+  title = 'Interactive 3D CAD Assembly',
+  caption,
+  height = '540px',
+  sections = [
+    { label: 'Section X', axis: 'x', position: 0 },
+    { label: 'Section Y', axis: 'y', position: 0 },
+    { label: 'Section Z', axis: 'z', position: 0 },
+  ],
+} = Astro.props;
+
+const viewerId = `cad-${Math.random().toString(36).slice(2, 9)}`;
+---
+
+<figure class="cad-embed" id={viewerId} data-src={src} data-sections={JSON.stringify(sections)}>
+  <div class="cad-placeholder" style={`height: ${height};`}>
+    <div class="cad-shell" data-cad-shell>
+      <!-- Top HUD Toolbar -->
+      <div class="cad-toolbar">
+        <span class="cad-title">{title}</span>
+        <div class="cad-actions">
+          <button type="button" class="cad-btn" data-action="reset" title="Reset Camera">Reset View</button>
+          <button type="button" class="cad-btn" data-action="parts-toggle" title="Toggle Part Tree">Parts (0)</button>
+          <button type="button" class="cad-btn" data-action="expand" title="Expand Window">Expand ⤢</button>
+        </div>
+      </div>
+
+      <!-- Loading Overlay -->
+      <div class="cad-loader" data-loader>
+        <div class="spinner"></div>
+        <p data-loader-text>Tessellating STEP geometry...</p>
+      </div>
+
+      <!-- 3D WebGL Canvas Mount -->
+      <div class="cad-canvas-host" data-canvas-host></div>
+
+      <!-- Collapsible Parts / Bodies Drawer -->
+      <aside class="cad-parts-drawer" data-parts-drawer hidden>
+        <div class="drawer-header">
+          <span>Bodies / Components</span>
+          <button type="button" class="mini-link" data-action="show-all">Show All</button>
+        </div>
+        <ul class="parts-list" data-parts-list></ul>
+      </aside>
+
+      <!-- Bottom Predefined Section Analysis Bar -->
+      <div class="cad-section-bar">
+        <span class="bar-label">Section:</span>
+        <button type="button" class="cad-btn active" data-section-btn="none">Off</button>
+        {sections.map((sec, idx) => (
+          <button type="button" class="cad-btn" data-section-btn={idx}>
+            {sec.label}
+          </button>
+        ))}
+        <input
+          type="range"
+          min="-100"
+          max="100"
+          value="0"
+          class="section-slider"
+          data-section-slider
+          aria-label="Section cut offset"
+          disabled
+        />
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Viewport Modal Host for Large Window Mode -->
+  <dialog class="cad-modal" data-cad-modal aria-label={`Expanded 3D CAD view: ${title}`}>
+    <div class="cad-modal-mount" data-modal-mount></div>
+  </dialog>
+
+  {caption && <figcaption class="cad-caption"><span>MODEL //</span> {caption}</figcaption>}
+</figure>
+
+<style>
+  .cad-embed {
+    margin: 2.25rem 0;
+    width: 100%;
+  }
+
+  .cad-placeholder {
+    width: 100%;
+    position: relative;
+  }
+
+  .cad-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #c8c8c8;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    user-select: none;
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+
+  :global(html.dark) .cad-shell {
+    background: #121212;
+    border-color: rgba(215, 215, 215, 0.15);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  /* --- EXPANDED LARGE WINDOW MODAL --- */
+  .cad-modal {
+    border: none;
+    background: transparent;
+    padding: 0;
+    width: 92vw;
+    height: 88vh;
+    max-width: 92vw;
+    max-height: 88vh;
+    overflow: visible;
+  }
+
+  .cad-modal::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .cad-modal-mount {
+    width: 100%;
+    height: 100%;
+  }
+
+  .cad-modal-mount :global(.cad-shell) {
+    border: 1px solid rgba(215, 215, 215, 0.25);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+  }
+
+  .cad-canvas-host {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  .cad-canvas-host:active {
+    cursor: grabbing;
+  }
+
+  /* --- TOOLBAR & CONTROLS --- */
+  .cad-toolbar,
+  .cad-section-bar {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(235, 235, 235, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-dark);
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+
+  :global(html.dark) .cad-toolbar,
+  :global(html.dark) .cad-section-bar {
+    background: rgba(15, 15, 15, 0.84);
+    border-color: rgba(215, 215, 215, 0.14);
+    color: var(--text-light);
+  }
+
+  .cad-toolbar {
+    top: 12px;
+  }
+
+  .cad-section-bar {
+    bottom: 12px;
+    justify-content: flex-start;
+  }
+
+  .cad-title {
+    font-weight: bold;
+    color: var(--accent-orange);
+    text-transform: uppercase;
+  }
+
+  .cad-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .cad-btn {
+    background: rgba(0, 0, 0, 0.06);
+    color: inherit;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  :global(html.dark) .cad-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(215, 215, 215, 0.2);
+  }
+
+  .cad-btn:hover,
+  .cad-btn.active {
+    background: var(--accent-orange);
+    border-color: var(--accent-orange);
+    color: #000;
+    font-weight: bold;
+  }
+
+  .section-slider {
+    flex: 1;
+    min-width: 90px;
+    accent-color: var(--accent-orange);
+    cursor: pointer;
+  }
+
+  .section-slider:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* --- PARTS TREE DRAWER --- */
+  .cad-parts-drawer {
+    position: absolute;
+    top: 58px;
+    right: 12px;
+    bottom: 58px;
+    width: 240px;
+    max-width: 75%;
+    z-index: 6;
+    background: rgba(235, 235, 235, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 8px;
+    padding: 10px;
+    overflow-y: auto;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-dark);
+  }
+
+  :global(html.dark) .cad-parts-drawer {
+    background: rgba(15, 15, 15, 0.9);
+    border-color: rgba(215, 215, 215, 0.18);
+    color: var(--text-light);
+  }
+
+  .drawer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    font-weight: bold;
+  }
+
+  .mini-link {
+    background: none;
+    border: none;
+    color: var(--accent-orange);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .parts-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .parts-list :global(li) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  .parts-list :global(label) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 100%;
+  }
+
+  .parts-list :global(.part-swatch) {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(0, 0, 0, 0.35);
+  }
+
+  .parts-list :global(input[type="checkbox"]) {
+    accent-color: var(--accent-orange);
+  }
+
+  /* --- LOADER --- */
+  .cad-loader {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: #c8c8c8;
+    color: var(--text-dark);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
+
+  :global(html.dark) .cad-loader {
+    background: #121212;
+    color: var(--text-light);
+  }
+
+  .spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(128, 128, 128, 0.25);
+    border-top-color: var(--accent-orange);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .cad-caption {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    margin-top: 10px;
+    color: var(--accent-orange);
+    text-transform: uppercase;
+  }
+
+  .cad-caption span {
+    opacity: 0.55;
+  }
+</style>
+
+<script>
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+  import occtimportjs from 'occt-import-js';
+
+  interface SectionPreset {
+    label: string;
+    axis: 'x' | 'y' | 'z';
+    position?: number;
+    flip?: boolean;
+  }
+
+  const LIGHT_BG = 0xc8c8c8;
+  const DARK_BG = 0x121212;
+  const LIGHT_EDGE = 0x1a1a1a;
+  const DARK_EDGE = 0x0a0a0a;
+
+  const HATCH_ANGLES = [45, 135, 22.5, 112.5, 67.5, 157.5];
+  const HATCH_PALETTE = [
+    '#dc5209', // Signature Burnt Orange
+    '#2a9d8f', // Teal
+    '#e9c46a', // Engineering Gold
+    '#4ea8de', // Blueprint Cyan
+    '#e76f51', // Coral Red
+    '#a8dadc', // Ice Blue
+    '#f4a261', // Amber
+    '#9b5de5', // Violet
+  ];
+
+  function createSeamlessHatchMaterial(partIndex: number): {
+    material: THREE.MeshBasicMaterial;
+    hexColor: string;
+  } {
+    const hexColor = HATCH_PALETTE[partIndex % HATCH_PALETTE.length];
+    const angleDeg = HATCH_ANGLES[partIndex % HATCH_ANGLES.length];
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const lineSpacing = 0.011;
+    const lineThickness = partIndex % 2 === 0 ? 0.24 : 0.16;
+
+    // No polygonOffset: writes exact plane depth so higher-priority caps cleanly overwrite
+    // both lower-priority hatch fills AND any overlapping outline segments inside the cap.
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: false,
+      opacity: 1.0,
+      side: THREE.DoubleSide,
+      depthTest: true,
+      depthWrite: true,
+      depthFunc: THREE.LessEqualDepth,
+      stencilWrite: true,
+      stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ReplaceStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp,
+      stencilZPass: THREE.ReplaceStencilOp,
+    });
+
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uHatchColor = { value: new THREE.Color(hexColor) };
+      shader.uniforms.uBaseColor = { value: new THREE.Color(0x262626) };
+      shader.uniforms.uAngle = { value: angleRad };
+      shader.uniforms.uSpacing = { value: lineSpacing };
+      shader.uniforms.uThickness = { value: lineThickness };
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vCapLocalPos;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vCapLocalPos = position;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vCapLocalPos;
+           uniform vec3 uHatchColor;
+           uniform vec3 uBaseColor;
+           uniform float uAngle;
+           uniform float uSpacing;
+           uniform float uThickness;`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float c = cos(uAngle);
+           float s = sin(uAngle);
+           float coord = (vCapLocalPos.x * c + vCapLocalPos.y * s) / uSpacing;
+           float dist = abs(fract(coord) - 0.5);
+           float aa = fwidth(coord) * 0.75;
+           float lineMask = 1.0 - smoothstep(uThickness - aa, uThickness + aa, dist);
+           vec3 solidFill = mix(uBaseColor, uHatchColor, 0.32);
+           diffuseColor = vec4(mix(solidFill, uHatchColor, lineMask), 1.0);`
+        );
+    };
+
+    return { material, hexColor };
+  }
+
+  function createStencilCapGroup(
+    geometry: THREE.BufferGeometry,
+    clipPlane: THREE.Plane,
+    renderOrderBase: number
+  ): THREE.Group {
+    const stencilGroup = new THREE.Group();
+
+    const baseStencilMat = {
+      depthWrite: false,
+      depthTest: false,
+      colorWrite: false,
+      clippingPlanes: [clipPlane],
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.KeepStencilOp,
+    };
+
+    const backMat = new THREE.MeshBasicMaterial({
+      ...baseStencilMat,
+      side: THREE.BackSide,
+      stencilZPass: THREE.IncrementWrapStencilOp,
+    });
+    const backMesh = new THREE.Mesh(geometry, backMat);
+    backMesh.renderOrder = renderOrderBase;
+
+    const frontMat = new THREE.MeshBasicMaterial({
+      ...baseStencilMat,
+      side: THREE.FrontSide,
+      stencilZPass: THREE.DecrementWrapStencilOp,
+    });
+    const frontMesh = new THREE.Mesh(geometry, frontMat);
+    frontMesh.renderOrder = renderOrderBase + 1;
+
+    stencilGroup.add(backMesh, frontMesh);
+    return stencilGroup;
+  }
+
+  function computeSectionOutlineSegments(mesh: THREE.Mesh, worldPlane: THREE.Plane): number[] {
+    const geometry = mesh.geometry;
+    const posAttr = geometry.attributes.position;
+    const indexAttr = geometry.index;
+    const triCount = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+    const matWorld = mesh.matrixWorld;
+
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const line = new THREE.Line3();
+    const hit1 = new THREE.Vector3();
+    const hit2 = new THREE.Vector3();
+    const positions: number[] = [];
+
+    for (let i = 0; i < triCount; i++) {
+      const i0 = indexAttr ? indexAttr.getX(i * 3) : i * 3;
+      const i1 = indexAttr ? indexAttr.getX(i * 3 + 1) : i * 3 + 1;
+      const i2 = indexAttr ? indexAttr.getX(i * 3 + 2) : i * 3 + 2;
+
+      a.fromBufferAttribute(posAttr, i0).applyMatrix4(matWorld);
+      b.fromBufferAttribute(posAttr, i1).applyMatrix4(matWorld);
+      c.fromBufferAttribute(posAttr, i2).applyMatrix4(matWorld);
+
+      const dA = worldPlane.distanceToPoint(a);
+      const dB = worldPlane.distanceToPoint(b);
+      const dC = worldPlane.distanceToPoint(c);
+
+      if ((dA > 0 && dB > 0 && dC > 0) || (dA < 0 && dB < 0 && dC < 0)) continue;
+
+      let hits = 0;
+      const checkEdge = (p1: THREE.Vector3, p2: THREE.Vector3, d1: number, d2: number) => {
+        if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) {
+          line.set(p1, p2);
+          const target = hits === 0 ? hit1 : hit2;
+          if (worldPlane.intersectLine(line, target)) hits++;
+        } else if (d1 === 0 && hits < 2) {
+          (hits === 0 ? hit1 : hit2).copy(p1);
+          hits++;
+        }
+      };
+
+      checkEdge(a, b, dA, dB);
+      checkEdge(b, c, dB, dC);
+      if (hits < 2) checkEdge(c, a, dC, dA);
+
+      if (hits === 2) {
+        positions.push(hit1.x, hit1.y, hit1.z, hit2.x, hit2.y, hit2.z);
+      }
+    }
+
+    return positions;
+  }
+
+  async function initCadViewer(root: HTMLElement) {
+    const src = root.dataset.src;
+    if (!src) return;
+
+    const sections: SectionPreset[] = JSON.parse(root.dataset.sections || '[]');
+    const placeholder = root.querySelector('.cad-placeholder') as HTMLElement;
+    const shell = root.querySelector('[data-cad-shell]') as HTMLElement;
+    const modal = root.querySelector('[data-cad-modal]') as HTMLDialogElement;
+    const modalMount = root.querySelector('[data-modal-mount]') as HTMLElement;
+    const expandBtn = root.querySelector('[data-action="expand"]') as HTMLButtonElement;
+
+    const host = root.querySelector('[data-canvas-host]') as HTMLElement;
+    const loaderEl = root.querySelector('[data-loader]') as HTMLElement;
+    const loaderText = root.querySelector('[data-loader-text]') as HTMLElement;
+    const partsDrawer = root.querySelector('[data-parts-drawer]') as HTMLElement;
+    const partsList = root.querySelector('[data-parts-list]') as HTMLElement;
+    const partsBtn = root.querySelector('[data-action="parts-toggle"]') as HTMLButtonElement;
+    const slider = root.querySelector('[data-section-slider]') as HTMLInputElement;
+
+    const isDarkMode = () => document.documentElement.classList.contains('dark');
+
+    // 1. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(isDarkMode() ? DARK_BG : LIGHT_BG);
+
+    const camera = new THREE.PerspectiveCamera(45, host.clientWidth / host.clientHeight, 0.1, 10000);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      stencil: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.localClippingEnabled = true;
+    host.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+
+    // Studio CAD Three-Point Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    keyLight.position.set(1, 2, 1.5);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xd7d7d7, 0.6);
+    rimLight.position.set(-1.5, -1, -1);
+    scene.add(rimLight);
+
+    const modelGroup = new THREE.Group();
+    scene.add(modelGroup);
+
+    const capPlaneGroup = new THREE.Group();
+    capPlaneGroup.visible = false;
+    scene.add(capPlaneGroup);
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+    const clippableMaterials: THREE.Material[] = [];
+    const edgeMaterials: THREE.LineBasicMaterial[] = [];
+    const partEntries: {
+      name: string;
+      mesh: THREE.Mesh;
+      group: THREE.Group;
+      capMesh: THREE.Mesh;
+      sectionOutline: THREE.LineSegments;
+      swatchColor: string;
+    }[] = [];
+
+    // Helper: attaches shaded mesh + original crisp feature edges + hatched stencil cap + coplanar section border
+    const registerShadedPart = (mesh: THREE.Mesh, name: string, partIndex: number) => {
+      const partGroup = new THREE.Group();
+      partGroup.name = name;
+
+      const shadedMat = mesh.material as THREE.MeshStandardMaterial;
+      shadedMat.polygonOffset = true;
+      shadedMat.polygonOffsetFactor = 1.5;
+      shadedMat.polygonOffsetUnits = 1.5;
+      shadedMat.side = THREE.DoubleSide;
+      shadedMat.clippingPlanes = [];
+      clippableMaterials.push(shadedMat);
+
+      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 28);
+      const edgesMat = new THREE.LineBasicMaterial({
+        color: isDarkMode() ? DARK_EDGE : LIGHT_EDGE,
+        transparent: true,
+        opacity: 0.75,
+        clippingPlanes: [],
+      });
+      edgeMaterials.push(edgesMat);
+      clippableMaterials.push(edgesMat);
+
+      const edgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
+
+      // Copy transforms if coming from a nested GLTF node
+      partGroup.position.copy(mesh.position);
+      partGroup.rotation.copy(mesh.rotation);
+      partGroup.scale.copy(mesh.scale);
+      mesh.position.set(0, 0, 0);
+      mesh.rotation.set(0, 0, 0);
+      mesh.scale.set(1, 1, 1);
+
+      const renderOrderBase = (partIndex + 1) * 4;
+      const stencilCap = createStencilCapGroup(mesh.geometry, clipPlane, renderOrderBase);
+
+      const { material: capMat, hexColor } = createSeamlessHatchMaterial(partIndex);
+      const capMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), capMat);
+      capMesh.renderOrder = renderOrderBase + 2;
+      capPlaneGroup.add(capMesh);
+
+      // LessEqualDepth ensures this part's border draws cleanly on its own coplanar cap,
+      // while any subsequent higher-priority part's cap overwrites overlapping segments inside its fill.
+      const sectionOutlineMat = new THREE.LineBasicMaterial({
+        color: isDarkMode() ? DARK_EDGE : LIGHT_EDGE,
+        depthTest: true,
+        depthWrite: false,
+        depthFunc: THREE.LessEqualDepth,
+      });
+      edgeMaterials.push(sectionOutlineMat);
+
+      const sectionOutline = new THREE.LineSegments(new THREE.BufferGeometry(), sectionOutlineMat);
+      sectionOutline.renderOrder = renderOrderBase + 3;
+      sectionOutline.visible = false;
+      capPlaneGroup.add(sectionOutline);
+
+      partGroup.add(mesh, edgeLines, stencilCap);
+      modelGroup.add(partGroup);
+      partEntries.push({
+        name,
+        mesh,
+        group: partGroup,
+        capMesh,
+        sectionOutline,
+        swatchColor: hexColor,
+      });
+    };
+
+    const themeObserver = new MutationObserver(() => {
+      const dark = isDarkMode();
+      scene.background = new THREE.Color(dark ? DARK_BG : LIGHT_BG);
+      edgeMaterials.forEach((mat) => mat.color.setHex(dark ? DARK_EDGE : LIGHT_EDGE));
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // 2. Load STEP or GLB
+    try {
+      if (src.toLowerCase().endsWith('.glb') || src.toLowerCase().endsWith('.gltf')) {
+        loaderText.textContent = 'Loading 3D assembly...';
+        const gltf = await new GLTFLoader().loadAsync(src);
+        gltf.scene.updateMatrixWorld(true);
+
+        const meshesToProcess: THREE.Mesh[] = [];
+        gltf.scene.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) meshesToProcess.push(child as THREE.Mesh);
+        });
+
+        meshesToProcess.forEach((mesh, idx) => {
+          mesh.applyMatrix4(mesh.matrixWorld);
+          mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+          registerShadedPart(mesh, mesh.name || `Part ${idx + 1}`, idx);
+        });
+      } else {
+        const occt = await occtimportjs({
+          locateFile: () => '/wasm/occt-import-js.wasm',
+        });
+
+        loaderText.textContent = 'Downloading STEP file...';
+        const response = await fetch(src);
+        const buffer = new Uint8Array(await response.arrayBuffer());
+
+        loaderText.textContent = 'Tessellating B-Rep surfaces...';
+        const result = occt.ReadStepFile(buffer, null);
+
+        result.meshes.forEach((meshData: any, index: number) => {
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(meshData.attributes.position.array, 3));
+          if (meshData.attributes.normal) {
+            geometry.setAttribute('normal', new THREE.Float32BufferAttribute(meshData.attributes.normal.array, 3));
+          }
+          geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(meshData.index.array), 1));
+          if (!meshData.attributes.normal) geometry.computeVertexNormals();
+
+          const color = meshData.color
+            ? new THREE.Color(meshData.color[0], meshData.color[1], meshData.color[2])
+            : new THREE.Color(0xb8bcc2);
+
+          const material = new THREE.MeshStandardMaterial({
+            color,
+            metalness: 0.2,
+            roughness: 0.45,
+          });
+
+          const mesh = new THREE.Mesh(geometry, material);
+          const partName = meshData.name?.trim() || `Body ${index + 1}`;
+          registerShadedPart(mesh, partName, index);
+        });
+      }
+    } catch (err) {
+      loaderText.textContent = 'Error loading CAD model. Verify file path.';
+      console.error(err);
+      return;
+    }
+
+    // 3. Center Model via Group Transform & Frame Camera
+    const box = new THREE.Box3().setFromObject(modelGroup);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    modelGroup.position.sub(center);
+
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const capSpan = maxDim * 2.5;
+    partEntries.forEach(({ capMesh }) => {
+      capMesh.scale.set(capSpan, capSpan, 1);
+    });
+
+    const defaultCamPos = new THREE.Vector3(maxDim * 1.25, maxDim * 0.9, maxDim * 1.25);
+
+    const resetCamera = () => {
+      camera.position.copy(defaultCamPos);
+      controls.target.set(0, 0, 0);
+      camera.near = maxDim / 100;
+      camera.far = maxDim * 100;
+      camera.updateProjectionMatrix();
+      controls.update();
+    };
+    resetCamera();
+
+    loaderEl.style.display = 'none';
+
+    // 4. Populate Parts / Bodies Drawer
+    partsBtn.textContent = `Parts (${partEntries.length})`;
+    partEntries.forEach((part) => {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = true;
+
+      const swatch = document.createElement('span');
+      swatch.className = 'part-swatch';
+      swatch.style.backgroundColor = part.swatchColor;
+      swatch.title = 'Section hatch color';
+
+      checkbox.addEventListener('change', () => {
+        part.group.visible = checkbox.checked;
+        part.capMesh.visible = checkbox.checked;
+        part.sectionOutline.visible = checkbox.checked && capPlaneGroup.visible;
+      });
+
+      label.append(checkbox, swatch, document.createTextNode(part.name));
+      li.appendChild(label);
+      partsList.appendChild(li);
+    });
+
+    // 5. Wire Up Controls & Large Window Expand Mode
+    root.querySelector('[data-action="reset"]')?.addEventListener('click', resetCamera);
+
+    partsBtn?.addEventListener('click', () => {
+      const isHidden = partsDrawer.hasAttribute('hidden');
+      if (isHidden) partsDrawer.removeAttribute('hidden');
+      else partsDrawer.setAttribute('hidden', '');
+      partsBtn.classList.toggle('active', isHidden);
+    });
+
+    root.querySelector('[data-action="show-all"]')?.addEventListener('click', () => {
+      partEntries.forEach((p) => {
+        p.group.visible = true;
+        p.capMesh.visible = true;
+        p.sectionOutline.visible = capPlaneGroup.visible;
+      });
+      partsList.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        (cb as HTMLInputElement).checked = true;
+      });
+    });
+
+    const setExpanded = (expand: boolean) => {
+      if (expand && !modal.open) {
+        modalMount.appendChild(shell);
+        modal.showModal();
+        expandBtn.textContent = 'Exit Expand ✕';
+        expandBtn.classList.add('active');
+      } else if (!expand && modal.open) {
+        modal.close();
+      }
+    };
+
+    expandBtn?.addEventListener('click', () => {
+      setExpanded(!modal.open);
+    });
+
+    modal.addEventListener('close', () => {
+      placeholder.appendChild(shell);
+      expandBtn.textContent = 'Expand ⤢';
+      expandBtn.classList.remove('active');
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.close();
+    });
+
+    // 6. Predefined Section Plane + Hatched Cap + Coplanar Section Cut Border Alignment
+    let activePreset: SectionPreset | null = null;
+
+    const updateClipPlane = (normalizedPct: number) => {
+      if (!activePreset) return;
+      const axis = activePreset.axis;
+      const dir = activePreset.flip ? 1 : -1;
+      const normal = new THREE.Vector3(
+        axis === 'x' ? dir : 0,
+        axis === 'y' ? dir : 0,
+        axis === 'z' ? dir : 0
+      );
+      const halfSpan = (size[axis] / 2) * 1.05;
+      const offset = (normalizedPct / 100) * halfSpan;
+      const constant = -dir * offset;
+
+      clipPlane.set(normal, constant);
+
+      const planePos = normal.clone().multiplyScalar(-constant);
+      const lookTarget = planePos.clone().add(normal);
+
+      modelGroup.updateMatrixWorld(true);
+
+      partEntries.forEach(({ mesh, capMesh, sectionOutline, group }) => {
+        capMesh.position.copy(planePos);
+        capMesh.lookAt(lookTarget);
+
+        const segPositions = computeSectionOutlineSegments(mesh, clipPlane);
+        sectionOutline.geometry.dispose();
+        const nextGeo = new THREE.BufferGeometry();
+        if (segPositions.length > 0) {
+          nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(segPositions, 3));
+          sectionOutline.position.set(0, 0, 0);
+          sectionOutline.visible = group.visible;
+        } else {
+          sectionOutline.visible = false;
+        }
+        sectionOutline.geometry = nextGeo;
+      });
+    };
+
+    root.querySelectorAll('[data-section-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        root.querySelectorAll('[data-section-btn]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const val = (btn as HTMLElement).dataset.sectionBtn;
+        if (val === 'none') {
+          activePreset = null;
+          slider.disabled = true;
+          capPlaneGroup.visible = false;
+          partEntries.forEach((p) => (p.sectionOutline.visible = false));
+          clippableMaterials.forEach((m) => (m.clippingPlanes = []));
+        } else {
+          activePreset = sections[Number(val)];
+          const startPct = Math.round((activePreset.position ?? 0) * 100);
+          slider.disabled = false;
+          slider.value = String(startPct);
+          updateClipPlane(startPct);
+          capPlaneGroup.visible = true;
+          clippableMaterials.forEach((m) => (m.clippingPlanes = [clipPlane]));
+        }
+      });
+    });
+
+    slider.addEventListener('input', () => {
+      updateClipPlane(Number(slider.value));
+    });
+
+    // 7. Responsive Resize + Render Loop
+    const resizeObserver = new ResizeObserver(() => {
+      if (!host.clientWidth || !host.clientHeight) return;
+      camera.aspect = host.clientWidth / host.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    });
+    resizeObserver.observe(host);
+
+    let isVisible = true;
+    const io = new IntersectionObserver((entries) => {
+      isVisible = entries[0].isIntersecting;
+    });
+    io.observe(host);
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      if (!isVisible && !modal.open) return;
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+  }
+
+  document.querySelectorAll('.cad-embed').forEach((el) => initCadViewer(el as HTMLElement));
+</script>
